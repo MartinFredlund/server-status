@@ -14,7 +14,7 @@ A KDE Plasma 6 panel widget that monitors whether a web server is online. It dis
 ### From source
 
 ```bash
-git clone https://github.com/fredlund/server-status.git
+git clone https://github.com/MartinFredlund/server-status.git
 cd server-status
 kpackagetool6 -t Plasma/Applet -i .
 ```
