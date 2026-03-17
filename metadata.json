@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Fredlund"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Monitors the status of fredlund.dev",
+        "Icon": "network-connect",
+        "Id": "dev.fredlund.serverstatus",
+        "License": "GPLv3",
+        "Name": "Server Status"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}
