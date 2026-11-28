@@ -7,7 +7,7 @@
             }
         ],
         "Category": "Utilities",
-        "Description": "Monitors the status of fredlund.dev",
+        "Description": "One dot for your sites and your backup",
         "Icon": "network-connect",
         "Id": "dev.fredlund.serverstatus",
         "License": "GPLv3",

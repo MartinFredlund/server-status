@@ -1,13 +1,16 @@
 # Server Status
 
-A KDE Plasma 6 panel widget that monitors whether a web server is online. It displays a colored dot in your panel and provides a popup with status details and a manual refresh button.
+A KDE Plasma 6 panel widget that watches several websites and one backup, and sums them up as a single colored dot in your panel. Click it for a line per site and one for the backup.
 
 ## Features
 
-- **Panel indicator** — a colored dot shows server status at a glance (green = online, red = offline, gray = checking)
-- **Popup details** — click the dot to see the status label, monitored URL, and a "Check Now" button
-- **Tooltip** — hover to see the URL and current status without opening the popup
-- **Configurable** — set any URL and check interval (10–3600 seconds) through the standard widget settings
+- **One dot, worst state wins:**
+  - red: a site answers with an HTTP error (Cloudflare's 530 when the tunnel is down, a 502 from the app)
+  - orange: the backup's last success is older than the limit (default 26 h), or its last run failed
+  - gray: something could not be checked, e.g. the laptop is offline or away from the home network
+  - green: everything checked and fine
+- **Popup** — one row per site plus the backup's age, and a "Check Now" button
+- **Tooltip** — the same rows on hover
 
 ## Installation
 
@@ -43,17 +46,23 @@ Right-click the widget and select **Configure...**
 
 | Option | Default | Description |
 |---|---|---|
-| Server URL | `https://fredlund.dev` | The URL to monitor |
-| Check interval | 60 seconds | How often to check (10–3600s) |
+| Sites | `https://fredlund.dev`, `https://evafredlundkeramik.se` | One URL per line |
+| Check sites every | 60 seconds | 10–3600 s |
+| Backup SSH host | `homeserver` | An `~/.ssh/config` alias with key login; empty turns the backup check off |
+| Marker file | `evakeramik-backups/last-success` | Relative to the host's home folder; the backup job touches it only on success |
+| Backup systemd unit | `evakeramik-backup.service` | A user unit; if its last run failed the dot turns orange at once |
+| Too old after | 26 hours | A daily job plus some slack |
 
 ## Requirements
 
 - KDE Plasma 6.0 or later
-- `curl` (used to perform HTTP checks)
+- `curl` (site checks) and `ssh` with key login to the backup host (backup check)
 
 ## How It Works
 
-A timer periodically runs `curl` against the configured URL via Plasma's executable data source. If the HTTP response code is 2xx or 3xx, the server is considered online. The panel dot and popup update accordingly with a smooth color transition.
+Every minute the widget runs `curl` against each site through Plasma's executable data source. A 2xx or 3xx answer is up (redirects count), a 4xx or 5xx is down, and no answer at all counts as "can't check", since that usually means the laptop is offline.
+
+Every 10 minutes it runs one SSH command on the backup host. The host prints its own current time, the marker file's modification time and the unit's state, so the age is measured by the server's clock alone. This is a dead man's switch: the widget doesn't look for errors, it checks that a success happened recently. That also catches a job that silently stopped running.
 
 ## License
 

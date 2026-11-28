@@ -12,10 +12,7 @@ Item {
         height: compactRoot.dotSize
         radius: width / 2
         anchors.centerIn: parent
-
-        color: root.firstCheck ? Kirigami.Theme.disabledTextColor
-             : root.serverUp  ? "#2ecc71"
-                               : "#e74c3c"
+        color: root.colors[root.overall]
 
         Behavior on color {
             ColorAnimation { duration: 300 }
