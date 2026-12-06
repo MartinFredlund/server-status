@@ -53,7 +53,7 @@ Item {
             font.bold: true
             text: ({
                 green: "All fine",
-                orange: "Backup needs attention",
+                orange: "A job needs attention",
                 red: "A site is down",
                 gray: "Some checks could not run",
                 checking: "Checking..."
@@ -70,11 +70,14 @@ Item {
             }
         }
 
-        StatusRow {
-            visible: root.backupState !== "off"
-            dotColor: root.backupColor()
-            name: "Backup"
-            status: root.backupText().replace(/^Backup:? ?/, "")
+        Repeater {
+            model: root.jobs
+            delegate: StatusRow {
+                required property var modelData
+                dotColor: root.jobColor(modelData.name)
+                name: modelData.name
+                status: root.jobText(modelData.name)
+            }
         }
 
         QQC2.Button {

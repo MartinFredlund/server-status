@@ -10,9 +10,7 @@ KCM.SimpleKCM {
     property alias cfg_sites: sitesField.text
     property alias cfg_checkInterval: intervalSpinBox.value
     property alias cfg_backupHost: backupHostField.text
-    property alias cfg_backupMarker: backupMarkerField.text
-    property alias cfg_backupUnit: backupUnitField.text
-    property alias cfg_backupMaxAgeHours: maxAgeSpinBox.value
+    property alias cfg_jobs: jobsField.text
 
     Kirigami.FormLayout {
         anchors.left: parent.left
@@ -38,25 +36,24 @@ KCM.SimpleKCM {
 
         QQC2.TextField {
             id: backupHostField
-            Kirigami.FormData.label: i18n("Backup SSH host:")
-            placeholderText: i18n("empty = no backup check")
+            Kirigami.FormData.label: i18n("Jobs SSH host:")
+            placeholderText: i18n("empty = no job checks")
         }
 
-        QQC2.TextField {
-            id: backupMarkerField
-            Kirigami.FormData.label: i18n("Marker file:")
+        QQC2.TextArea {
+            id: jobsField
+            Kirigami.FormData.label: i18n("Jobs:")
+            Layout.fillWidth: true
+            Layout.minimumHeight: Kirigami.Units.gridUnit * 4
+            font.family: "monospace"
+            placeholderText: "name | marker file | systemd unit | hours"
         }
 
-        QQC2.TextField {
-            id: backupUnitField
-            Kirigami.FormData.label: i18n("Backup systemd unit:")
-        }
-
-        QQC2.SpinBox {
-            id: maxAgeSpinBox
-            Kirigami.FormData.label: i18n("Too old after (hours):")
-            from: 1
-            to: 24 * 14
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("One per line. The marker path is relative to the host's home folder. Leave the unit empty to judge by the marker's age only.")
         }
     }
 }

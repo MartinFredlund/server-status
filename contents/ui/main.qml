@@ -3,9 +3,9 @@ import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as Plasma5Support
 
-// One dot for several sites and one backup:
+// One dot for several sites and scheduled jobs (backups, syncs) on one host:
 //   red    = a site answers with an HTTP error
-//   orange = the backup's last success is too old, or its last run failed
+//   orange = a job's last success is too old, or its unit's last run failed
 //   gray   = something could not be checked (e.g. offline, or away from home)
 //   green  = everything checked and fine
 PlasmoidItem {
@@ -13,20 +13,30 @@ PlasmoidItem {
 
     // url -> "checking" | "up" | "down" | "unknown"
     property var siteStates: ({})
-    // "checking" | "ok" | "stale" | "failed" | "unknown" | "off"
-    property string backupState: "checking"
-    property real backupAgeHours: -1
+    // job name -> { state: "checking" | "ok" | "stale" | "failed" | "unknown", ageHours }
+    property var jobStates: ({})
 
     readonly property var siteUrls: (Plasmoid.configuration.sites || "")
         .split(/[\s,]+/).filter(url => url.length > 0)
     readonly property string backupHost: (Plasmoid.configuration.backupHost || "").trim()
 
+    // "name | marker | unit | max hours"; the unit may be empty: then only the
+    // marker's age counts (for frequent jobs whose single failures fix themselves).
+    readonly property var jobs: !backupHost ? [] : (Plasmoid.configuration.jobs || "")
+        .split("\n").map(line => line.split("|").map(part => part.trim()))
+        .filter(parts => parts.length >= 2 && parts[0] && parts[1])
+        .map(parts => ({
+            name: parts[0], marker: parts[1], unit: parts[2] || "",
+            maxAge: parseFloat(parts[3]) > 0 ? parseFloat(parts[3]) : 26
+        }))
+
     readonly property string overall: {
         var states = siteUrls.map(url => siteStates[url] || "checking")
+        var jobs = root.jobs.map(job => jobState(job.name))
         if (states.indexOf("down") >= 0) return "red"
-        if (backupState === "stale" || backupState === "failed") return "orange"
-        if (states.indexOf("checking") >= 0 || backupState === "checking") return "checking"
-        if (states.indexOf("unknown") >= 0 || backupState === "unknown") return "gray"
+        if (jobs.indexOf("stale") >= 0 || jobs.indexOf("failed") >= 0) return "orange"
+        if (states.indexOf("checking") >= 0 || jobs.indexOf("checking") >= 0) return "checking"
+        if (states.indexOf("unknown") >= 0 || jobs.indexOf("unknown") >= 0) return "gray"
         return "green"
     }
 
@@ -55,21 +65,25 @@ PlasmoidItem {
              : Math.round(hours / 24) + " days ago"
     }
 
-    function backupText() {
-        switch (backupState) {
-        case "ok": return "Backup OK, " + ageText(backupAgeHours)
-        case "stale": return backupAgeHours < 0 ? "Backup never succeeded"
-                                                : "Backup too old: " + ageText(backupAgeHours)
-        case "failed": return "Last backup run failed"
-        case "unknown": return "Backup: can't reach " + backupHost
-        case "off": return "Backup check off"
-        default: return "Checking backup..."
+    function jobState(name) {
+        return (jobStates[name] || {}).state || "checking"
+    }
+
+    function jobText(name) {
+        var job = jobStates[name] || {}
+        switch (job.state) {
+        case "ok": return "OK, " + ageText(job.ageHours)
+        case "stale": return job.ageHours < 0 ? "Never succeeded" : "Too old: " + ageText(job.ageHours)
+        case "failed": return "Last run failed"
+        case "unknown": return "Can't reach " + backupHost
+        default: return "Checking..."
         }
     }
 
-    function backupColor() {
-        return backupState === "ok" ? colors.green
-             : backupState === "stale" || backupState === "failed" ? colors.orange
+    function jobColor(name) {
+        var state = jobState(name)
+        return state === "ok" ? colors.green
+             : state === "stale" || state === "failed" ? colors.orange
              : colors.gray
     }
 
@@ -78,7 +92,7 @@ PlasmoidItem {
 
     toolTipMainText: "Server Status"
     toolTipSubText: siteUrls.map(url => url.replace(/^https?:\/\//, "") + ": " + siteText(url))
-        .concat(backupState === "off" ? [] : [backupText()]).join("\n")
+        .concat(jobs.map(job => job.name + ": " + jobText(job.name))).join("\n")
 
     switchWidth: Kirigami.Units.gridUnit * 10
     switchHeight: Kirigami.Units.gridUnit * 5
@@ -95,10 +109,10 @@ PlasmoidItem {
 
         onNewData: (sourceName, data) => {
             disconnectSource(sourceName)
-            var tag = sourceName.match(/^: (site|backup) (\S*);/)
+            var tag = sourceName.match(/^: (site|job) (\S*) /)
             if (!tag) return
             if (tag[1] === "site") root.siteResult(decodeURIComponent(tag[2]), data)
-            else root.backupResult(data)
+            else root.jobResult(decodeURIComponent(tag[2]), data)
         }
     }
 
@@ -117,45 +131,44 @@ PlasmoidItem {
     }
 
     // The server prints "<now> <marker mtime> <unit state>", all by its own clock,
-    // so a wrong laptop clock cannot make the backup look old or fresh.
-    function backupResult(data) {
+    // so a wrong laptop clock cannot make a job look old or fresh.
+    function jobResult(name, data) {
+        var job = root.jobs.find(j => j.name === name)
+        if (!job) return
         var parts = data.stdout.trim().split(/\s+/)
-        if (data["exit code"] !== 0 || parts.length < 2 || isNaN(parseInt(parts[0]))) {
-            backupState = "unknown"
-            return
+        var result = { state: "unknown", ageHours: -1 }
+        if (data["exit code"] === 0 && parts.length >= 2 && !isNaN(parseInt(parts[0]))) {
+            var now = parseInt(parts[0]), marker = parseInt(parts[1])
+            result.ageHours = marker > 0 ? (now - marker) / 3600 : -1
+            result.state = parts[2] === "failed" ? "failed"
+                         : marker > 0 && result.ageHours <= job.maxAge ? "ok"
+                         : "stale"
         }
-        var now = parseInt(parts[0]), marker = parseInt(parts[1])
-        backupAgeHours = marker > 0 ? (now - marker) / 3600 : -1
-        var maxAge = Plasmoid.configuration.backupMaxAgeHours || 26
-        backupState = parts[2] === "failed" ? "failed"
-                    : marker > 0 && backupAgeHours <= maxAge ? "ok"
-                    : "stale"
+        var states = Object.assign({}, jobStates)
+        states[name] = result
+        jobStates = states
     }
 
     function checkSites() {
         siteUrls.forEach(url => {
-            executable.connectSource(": site " + encodeURIComponent(url) + "; " +
+            executable.connectSource(": site " + encodeURIComponent(url) + " " + Date.now() + "; " +
                 "curl -o /dev/null -s -w '%{http_code}' --max-time 10 " + quote(url))
         })
     }
 
-    function checkBackup() {
-        if (!backupHost) {
-            backupState = "off"
-            return
-        }
-        var marker = Plasmoid.configuration.backupMarker || "evakeramik-backups/last-success"
-        var unit = Plasmoid.configuration.backupUnit || "evakeramik-backup.service"
-        var remote = "f=" + quote(marker) + "; u=" + quote(unit) + "; " +
-            "echo \"$(date +%s) $(stat -c %Y \"$f\" 2>/dev/null || echo 0) " +
-            "$(systemctl --user is-failed \"$u\" 2>/dev/null)\""
-        executable.connectSource(": backup " + Date.now() + "; " +
-            "ssh -o BatchMode=yes -o ConnectTimeout=5 " + quote(backupHost) + " " + quote(remote))
+    function checkJobs() {
+        root.jobs.forEach(job => {
+            var remote = "f=" + quote(job.marker) + "; u=" + quote(job.unit) + "; " +
+                "echo \"$(date +%s) $(stat -c %Y \"$f\" 2>/dev/null || echo 0) " +
+                "$([ -n \"$u\" ] && systemctl --user is-failed \"$u\" 2>/dev/null)\""
+            executable.connectSource(": job " + encodeURIComponent(job.name) + " " + Date.now() + "; " +
+                "ssh -o BatchMode=yes -o ConnectTimeout=5 " + quote(backupHost) + " " + quote(remote))
+        })
     }
 
     function checkAll() {
         checkSites()
-        checkBackup()
+        checkJobs()
     }
 
     Timer {
@@ -166,12 +179,12 @@ PlasmoidItem {
         onTriggered: root.checkSites()
     }
 
-    // The backup runs once a day, so every 10 minutes is plenty.
+    // The jobs run hourly or daily, so every 10 minutes is plenty.
     Timer {
         interval: 10 * 60 * 1000
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: root.checkBackup()
+        onTriggered: root.checkJobs()
     }
 }

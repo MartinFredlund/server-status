@@ -17,20 +17,14 @@ https://evafredlundkeramik.se</default>
             <default>60</default>
         </entry>
         <entry name="backupHost" type="String">
-            <label>SSH host holding the backup marker; empty turns the backup check off</label>
+            <label>SSH host holding the job markers; empty turns the job checks off</label>
             <default>homeserver</default>
         </entry>
-        <entry name="backupMarker" type="String">
-            <label>Marker file on that host, relative to its home folder</label>
-            <default>evakeramik-backups/last-success</default>
-        </entry>
-        <entry name="backupUnit" type="String">
-            <label>systemd user unit that runs the backup</label>
-            <default>evakeramik-backup.service</default>
-        </entry>
-        <entry name="backupMaxAgeHours" type="Int">
-            <label>Hours after which the last successful backup counts as too old</label>
-            <default>26</default>
+        <entry name="jobs" type="String">
+            <label>Jobs, one per line: name | marker file | systemd unit (optional) | too old after hours</label>
+            <default>Eva backup | evakeramik-backups/last-success | evakeramik-backup.service | 26
+fuel backup | fuel-backups/last-success | fuel-backup.service | 26
+fuel Garmin sync | fuel-data/garmin-last-success | | 3</default>
         </entry>
     </group>
 </kcfg>

@@ -7,7 +7,7 @@
             }
         ],
         "Category": "Utilities",
-        "Description": "One dot for your sites and your backup",
+        "Description": "One dot for your sites and scheduled jobs",
         "Icon": "network-connect",
         "Id": "dev.fredlund.serverstatus",
         "License": "GPLv3",
